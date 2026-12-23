@@ -121,3 +121,9 @@ bandwidth-hero-proxy2/
 ## License
 
 [MIT](./LICENSE)
+
+## Supported input
+
+HEIC and JPEG XL are also converted (decoded with WASM). If conversion fails, small originals are passed through.
+
+JPEG, PNG, WebP and GIF are handled by sharp. **BMP** is decoded with `bmp-js` first (sharp cannot read it), then compressed like any other image. Transparent pixels become white when the output is JPEG.

@@ -12,6 +12,10 @@ const shouldCompress = require("../util/shouldCompress");
 const compress       = require("../util/compress");
 
 const DEFAULT_QUALITY = 40;
+const MAX_PASSTHROUGH = 4 * 1024 * 1024;
+
+// Only formats sharp can read.
+const UPSTREAM_ACCEPT = "image/webp,image/avif,image/png,image/jpeg,image/gif,image/tiff,*/*;q=0.5";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin":  "*",
@@ -113,9 +117,9 @@ exports.handler = async (e) => {
             "user-agent":
               e.headers["user-agent"] ||
               "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            "accept":
-              e.headers["accept"] ||
-              "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+            // Never forward the browser's Accept: Firefox advertises image/jxl, some CDNs
+            // then send JPEG XL, and sharp can't decode it (HTTP 500).
+            "accept": UPSTREAM_ACCEPT,
             "accept-language": e.headers["accept-language"] || "en-US,en;q=0.9",
             "accept-encoding": "identity",
             "x-forwarded-for": e.headers["x-forwarded-for"] || e.ip,
@@ -175,8 +179,21 @@ exports.handler = async (e) => {
     );
 
     if (err) {
-      console.log("Compression failed:", r);
-      throw err;
+      console.log("Compression failed:", r, err.message);
+      // Send the original so a browser that supports the format still shows it.
+      // Netlify caps responses at 6 MB, and base64 adds a third.
+      if (!contentType.startsWith("image/") || originalSize > MAX_PASSTHROUGH) throw err;
+      return {
+        statusCode:      200,
+        body:            body.toString("base64"),
+        isBase64Encoded: true,
+        headers: {
+          ...CORS_HEADERS,
+          "cache-control":    "no-cache",
+          "content-type":     contentType,
+          "content-encoding": "identity",
+        },
+      };
     }
 
     console.log(

@@ -3,6 +3,8 @@
 
 [functions]
   directory = "functions/"
+  external_node_modules = ["sharp", "@jsquash/jxl", "heic-decode", "libheif-js"]
+  included_files = ["node_modules/@jsquash/jxl/codec/dec/**", "node_modules/@jsquash/jxl/package.json"]
 
 [[redirects]]
   from = "/api/*"
